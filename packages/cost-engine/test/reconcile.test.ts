@@ -1,15 +1,10 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { toMicros } from "../src/money.js";
 import { reconcileBundle, reconcileWithinTolerance } from "../src/reconcile.js";
-import { bundleFromJson } from "../src/serialize.js";
+import { fixtureBundle } from "./helpers.js";
 
-const bundle = bundleFromJson(
-  readFileSync(join(process.cwd(), "fixtures/bundle-messy.json"), "utf8"),
-);
+const bundle = fixtureBundle();
 
 describe("reconcileBundle", () => {
   it("is exact on an untouched bundle", () => {

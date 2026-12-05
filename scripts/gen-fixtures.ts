@@ -342,10 +342,6 @@ function demoSeed(): DemoSeed {
     daily,
     kpis: {
       periodSpend: money(periodSpend),
-      identifiedMonthly: money(identifiedMonthly),
-      identifiedShare: `${((identifiedMonthly / 30) / (periodSpend / daily.length) * 100).toFixed(1)}%`,
-      findingCount: 12,
-      highConfidenceCount: 4,
     },
     topServices,
   };

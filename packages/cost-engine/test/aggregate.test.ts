@@ -1,58 +1,35 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { buildBundle, seriesKeyFor, verifyBundleIntegrity } from "../src/aggregate.js";
 import { sumMicros, toMicros, type Micros } from "../src/money.js";
-import { bundleToJson, bundleFromJson } from "../src/serialize.js";
+import { bundleToJson } from "../src/serialize.js";
 import { MAX_SERIES, OTHER_SERIES, type CanonicalRow } from "../src/types.js";
-
-const FIXTURES = join(process.cwd(), "fixtures");
-
-function loadFixture(name: string) {
-  return bundleFromJson(readFileSync(join(FIXTURES, name), "utf8"));
-}
+import { canonicalRow } from "./helpers.js";
 
 function canonical(overrides: Partial<CanonicalRow> = {}): CanonicalRow {
-  return {
-    date: "2026-01-01",
-    service: "Amazon Elastic Compute Cloud - Compute",
-    usageType: "EBS:VolumeUsage.gp2",
-    operation: "CreateVolume",
-    region: "us-east-1",
-    accountId: "123456789012",
-    resourceId: "vol-1",
-    costMicros: toMicros("1.00") as Micros,
-    commitmentCoveredMicros: toMicros("0") as Micros,
-    usageAmount: "1",
-    usageUnit: "GB-Mo",
-    currency: "USD",
-    chargeCategory: "usage",
-    ...overrides,
-  };
+  return canonicalRow(overrides);
 }
 
-describe.each(["bundle-small.json", "bundle-messy.json", "bundle-capped.json"])(
-  "%s",
-  (name) => {
-    const bundle = loadFixture(name);
+describe("buildBundle output", () => {
+  const bundle = buildBundle([
+    canonical({ date: "2026-01-01", resourceId: "vol-a", costMicros: toMicros("1") as Micros }),
+    canonical({ date: "2026-01-02", resourceId: "vol-a", costMicros: toMicros("2") as Micros }),
+    canonical({ date: "2026-01-01", resourceId: "vol-b", costMicros: toMicros("3") as Micros }),
+  ], { fileSha256: "output-test", format: "cur-2", parserVersion: "test" });
 
-    it("reconciles against its own meta", () => {
-      expect(verifyBundleIntegrity(bundle)).toEqual([]);
-    });
+  it("reconciles against its own meta", () => {
+    expect(verifyBundleIntegrity(bundle)).toEqual([]);
+  });
 
-    it("has rollups that sum to the reported total", () => {
-      const total = sumMicros(bundle.dailyRollups.map((row) => row.costMicros));
-      expect(total).toBe(bundle.meta.totalCostMicros);
-    });
+  it("has rollups that sum to the reported total", () => {
+    expect(sumMicros(bundle.dailyRollups.map((row) => row.costMicros))).toBe(bundle.meta.totalCostMicros);
+  });
 
-    it("records days covered from the stated period", () => {
-      expect(bundle.meta.daysCovered).toBeGreaterThan(0);
-      expect(bundle.meta.daysCovered).toBeLessThanOrEqual(400);
-    });
-  },
-);
+  it("records days covered from the stated period", () => {
+    expect(bundle.meta.daysCovered).toBeGreaterThan(0);
+    expect(bundle.meta.daysCovered).toBeLessThanOrEqual(400);
+  });
+});
 
 describe("buildBundle", () => {
   it("is deterministic: two runs produce byte-identical JSON", () => {

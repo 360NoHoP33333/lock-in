@@ -1,13 +1,9 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { decodeBundle, encodeBundle, type WireBundle } from "../src/serialize.js";
+import { fixtureBundle } from "./helpers.js";
 
-const wire = JSON.parse(
-  readFileSync(join(process.cwd(), "fixtures/bundle-small.json"), "utf8"),
-) as WireBundle;
+const wire = encodeBundle(fixtureBundle()) as WireBundle;
 
 describe("wire format", () => {
   it("round-trips without changing a single micro", () => {

@@ -1598,11 +1598,7 @@
     }
   ],
   "kpis": {
-    "periodSpend": "92176.91",
-    "identifiedMonthly": "1180.40",
-    "identifiedShare": "15.6%",
-    "findingCount": 12,
-    "highConfidenceCount": 4
+    "periodSpend": "92176.91"
   },
   "topServices": [
     {

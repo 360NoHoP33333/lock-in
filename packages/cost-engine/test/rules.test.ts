@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,10 +8,9 @@ import {
   registerRule,
   RULE_PLAN,
 } from "../src/rules/registry.js";
-import { bundleFromJson } from "../src/serialize.js";
-
-const load = (name: string) =>
-  bundleFromJson(readFileSync(join(process.cwd(), "fixtures", name), "utf8"));
+import { MAX_SERIES } from "../src/types.js";
+import { toMicros, type Micros } from "../src/money.js";
+import { canonicalRow, fixtureBundle } from "./helpers.js";
 
 describe("rule plan", () => {
   it("lists exactly the five v1 rules", () => {
@@ -27,18 +23,18 @@ describe("rule plan", () => {
     ]);
   });
 
-  it("registers nothing in M0 — rule logic lands in M1 with fixtures", () => {
+  it("registers nothing in M0 — rule logic lands in M1", () => {
     expect(registeredRuleCount()).toBe(0);
     expect(listRules()).toEqual([]);
   });
 
   it("every planned rule can be satisfied by a rich bundle", () => {
-    const reports = checkRuleCapabilities(load("bundle-messy.json"));
+    const reports = checkRuleCapabilities(fixtureBundle([canonicalRow()]));
     expect(reports.filter((report) => !report.satisfied)).toEqual([]);
   });
 
   it("flags truncation on a capped bundle so confidence can drop", () => {
-    const reports = checkRuleCapabilities(load("bundle-capped.json"));
+    const reports = checkRuleCapabilities(fixtureBundle(Array.from({ length: MAX_SERIES + 25 }, (_, index) => canonicalRow({ resourceId: `vol-${index}`, costMicros: toMicros("10") as Micros }))));
     const s3 = reports.find((report) => report.ruleId === "s3-cold")!;
     expect(s3.truncated).toBe(true);
     expect(s3.note).toMatch(/truncated/i);

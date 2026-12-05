@@ -13,3 +13,6 @@ next-env.d.ts
 .vercel
 playwright-report
 test-results
+
+# Cost-engine JSON fixtures are generated from source by pnpm fixtures:gen.
+packages/cost-engine/fixtures/*.json
