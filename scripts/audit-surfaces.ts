@@ -1,41 +1,61 @@
 /**
- * Glass surface budget, measured in a browser.
- *
- * "≤5 blurred surfaces per viewport, ≤3 on mobile" is only meaningful if it is
- * counted on screen, so this launches Chromium and measures what is actually
- * visible at 1440x900 and 390x844 — not what exists in the DOM.
- *
- * If a browser is unavailable (common in a bare sandbox), the script says so and
- * exits 0; CI installs Chromium, so the gate still runs there. It never pretends
- * to have measured something it did not.
+ * Audit both the source budget (all data-glass DOM nodes) and first-paint budget
+ * (nodes intersecting the viewport in the first animation frame), at desktop
+ * 1440×900 and mobile 390×844. The /design gallery is capped at 12, never skipped.
  */
+import { spawn, type ChildProcess } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000";
 const ROUTES = ["/", "/demo", "/design"];
-const EXEMPT = new Set(["/design"]);
+const PRODUCT_LIMIT = new Set(["/design"]);
 
 const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900, limit: 5 },
   { name: "mobile", width: 390, height: 844, limit: 3 },
 ];
 
+async function isServerReady(): Promise<boolean> {
+  try {
+    const response = await fetch(BASE, { signal: AbortSignal.timeout(1000) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureServer(): Promise<ChildProcess | undefined> {
+  if (await isServerReady()) return undefined;
+  const server = spawn("pnpm", ["--filter", "@lockin/web", "start", "-p", "3000", "-H", "127.0.0.1"], {
+    stdio: "inherit",
+    env: process.env,
+  });
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error(`Next server exited with ${server.exitCode}`);
+    if (await isServerReady()) return server;
+    await delay(500);
+  }
+  server.kill("SIGTERM");
+  throw new Error(`Timed out waiting for the Next server at ${BASE}`);
+}
+
 async function main(): Promise<void> {
   let browser;
   try {
     browser = await chromium.launch();
   } catch (error) {
-    console.warn(
-      "SKIPPED: no Chromium available in this environment.\n" +
-        "Install with `pnpm exec playwright install chromium`; CI runs this gate.",
-    );
-    console.warn(String(error).split("\n")[0]);
-    return;
+    console.error("FAIL: Chromium is required; install with `pnpm exec playwright install chromium`.");
+    console.error(String(error).split("\n")[0]);
+    process.exit(1);
   }
 
+  let server: ChildProcess | undefined;
   let failures = 0;
-
   try {
+    server = await ensureServer();
+
     for (const viewport of VIEWPORTS) {
       const context = await browser.newContext({
         viewport: { width: viewport.width, height: viewport.height },
@@ -43,45 +63,67 @@ async function main(): Promise<void> {
         ...(viewport.name === "mobile" ? { isMobile: true, hasTouch: true } : {}),
       });
       const page = await context.newPage();
+      await page.addInitScript(() => {
+        const target = window as typeof window & {
+          __glassAudit?: { domAtDomContentLoaded: number; firstPaintViewport: number | null };
+        };
+        target.__glassAudit = { domAtDomContentLoaded: 0, firstPaintViewport: null };
+        document.addEventListener("DOMContentLoaded", () => {
+          const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-glass]"));
+          target.__glassAudit!.domAtDomContentLoaded = nodes.length;
+          requestAnimationFrame(() => {
+            target.__glassAudit!.firstPaintViewport = nodes.filter((node) => {
+              const rect = node.getBoundingClientRect();
+              const intersects = rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
+              return intersects && getComputedStyle(node).backdropFilter !== "none";
+            }).length;
+          });
+        }, { once: true });
+      });
 
       for (const route of ROUTES) {
-        await page.goto(`${BASE}${route}`, { waitUntil: "networkidle" });
-        const count = await page.evaluate(() => {
-          return Array.from(document.querySelectorAll<HTMLElement>("[data-glass]")).filter((node) => {
-            const rect = node.getBoundingClientRect();
-            const visible =
-              rect.bottom > 0 &&
-              rect.right > 0 &&
-              rect.top < window.innerHeight &&
-              rect.left < window.innerWidth;
-            const blurred = getComputedStyle(node).backdropFilter !== "none";
-            return visible && blurred;
-          }).length;
+        await page.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
+        const measurement = await page.evaluate(async () => {
+          const target = window as typeof window & {
+            __glassAudit?: { domAtDomContentLoaded: number; firstPaintViewport: number | null };
+          };
+          await new Promise<void>((resolve) => {
+            const check = () => {
+              if (target.__glassAudit?.firstPaintViewport !== null && target.__glassAudit?.firstPaintViewport !== undefined) resolve();
+              else requestAnimationFrame(check);
+            };
+            check();
+          });
+          const all = Array.from(document.querySelectorAll<HTMLElement>("[data-glass]"));
+          return {
+            domCount: all.length,
+            domAtDomContentLoaded: target.__glassAudit?.domAtDomContentLoaded ?? 0,
+            firstPaintViewport: target.__glassAudit?.firstPaintViewport ?? 0,
+          };
         });
 
-        const exempt = EXEMPT.has(route);
-        const ok = exempt || count <= viewport.limit;
+        const limit = route === "/design" ? 12 : viewport.limit;
+        const ok = measurement.domCount <= limit && measurement.firstPaintViewport <= limit;
         if (!ok) failures += 1;
         console.log(
-          `${ok ? "PASS" : "FAIL"}  ${viewport.name.padEnd(7)} ${route.padEnd(8)} ${count} surface(s)${exempt ? "  (gallery, exempt)" : ` / limit ${viewport.limit}`}`,
+          `${ok ? "PASS" : "FAIL"} ${viewport.name.padEnd(7)} ${route.padEnd(8)} DOM ${measurement.domCount} (DOMContentLoaded ${measurement.domAtDomContentLoaded}), first-paint viewport ${measurement.firstPaintViewport} / cap ${limit}${route === "/design" ? " (gallery cap)" : ""}`,
         );
       }
-
       await context.close();
     }
   } finally {
     await browser.close();
+    if (server && server.exitCode === null) server.kill("SIGTERM");
   }
 
   if (failures > 0) {
-    console.error(`\n${failures} route/breakpoint pair(s) over the glass budget.`);
+    console.error(`\n${failures} route/breakpoint pair(s) exceeded their glass cap.`);
     process.exit(1);
   }
-  console.log("\nGlass budget respected on every measured route.");
+  console.log("Glass DOM and first-paint budgets respected on every route.");
 }
 
 void main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
-
