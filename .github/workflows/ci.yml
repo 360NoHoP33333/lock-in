@@ -91,7 +91,7 @@ jobs:
       - run: pnpm build:budget
       - name: Run browser gates against one managed production server
         run: |
-          node apps/web/node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 > /tmp/lockin-next.log 2>&1 &
+          (cd apps/web && node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 > /tmp/lockin-next.log 2>&1) &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           pnpm exec tsx scripts/wait-for-url.ts
