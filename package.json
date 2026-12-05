@@ -19,10 +19,11 @@
     "lighthouse": "lhci autorun --config=lighthouserc.json",
     "fixtures:gen": "tsx scripts/gen-fixtures.ts",
     "db:test": "pnpm --filter @lockin/db test",
-    "verify": "pnpm typecheck && pnpm typecheck:root && pnpm lint && pnpm test && pnpm check:contrast && pnpm check:tokens && pnpm check:money && pnpm build",
+    "verify": "pnpm typecheck && pnpm typecheck:root && pnpm lint && pnpm test && pnpm check:contrast && pnpm check:tokens && pnpm check:money && pnpm build:budget",
     "test:e2e": "playwright test",
     "db:pooler": "tsx scripts/rls-pooler-test.ts",
-    "typecheck:root": "tsc -p tsconfig.json --noEmit"
+    "typecheck:root": "tsc -p tsconfig.json --noEmit",
+    "build:budget": "tsx scripts/build-budget.ts"
   },
   "devDependencies": {
     "@lhci/cli": "0.15.1",

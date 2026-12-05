@@ -33,7 +33,7 @@ jobs:
       - run: pnpm check:contrast
       - run: pnpm check:tokens
       - run: pnpm check:money
-      - run: pnpm build
+      - run: pnpm build:budget
 
   lighthouse-mobile:
     name: Lighthouse mobile · landing ≥90
@@ -48,7 +48,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm build:budget
       - run: pnpm lighthouse
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://lockin-ci.supabase.co
@@ -78,7 +78,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm build
+      - run: pnpm build:budget
       - run: pnpm test:e2e
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://lockin-ci.supabase.co
