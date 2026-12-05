@@ -26,11 +26,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm check:contrast
       - run: pnpm typecheck
       - run: pnpm typecheck:root
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm check:contrast
       - run: pnpm check:tokens
       - run: pnpm check:money
       - run: pnpm build:budget
