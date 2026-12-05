@@ -76,48 +76,9 @@ create policy audit_log_insert on public.audit_log
   for insert to authenticated
   with check (tenant_id = app.current_tenant() and app.is_member(tenant_id));
 
--- Public share links read a narrow projection through this function, never the
--- tables. SECURITY DEFINER is deliberate and the return shape is fixed.
-create or replace function app.get_shared_analysis(token text)
-  returns jsonb
-  language sql
-  stable
-  security definer
-  set search_path = public, pg_temp
-  as $body$
-    select jsonb_build_object(
-      'label', a.label,
-      'currency', a.currency,
-      'period_start', a.period_start,
-      'period_end', a.period_end,
-      'days_covered', a.days_covered,
-      'total_cost_micros', a.total_cost_micros::text,
-      'findings', coalesce(
-        (
-          select jsonb_agg(
-            jsonb_build_object(
-              'rule_id', f.rule_id,
-              'resource_key', f.resource_key,
-              'service', f.service,
-              'monthly_estimate_micros', f.monthly_estimate_micros::text,
-              'confidence', f.confidence,
-              'status', f.status,
-              'evidence', f.evidence
-            )
-            order by f.monthly_estimate_micros desc
-          )
-          from public.findings f
-          where f.analysis_id = a.id
-        ),
-        '[]'::jsonb
-      )
-    )
-    from public.analyses a
-    where a.share_token = token
-      and a.status = 'ready'
-  $body$;
-
-grant execute on function app.get_shared_analysis(text) to anon, authenticated;
+-- Public sharing is intentionally not enabled in M0. The M2 share path must
+-- be designed around aggregate-only findings and hashed resource identifiers;
+-- raw evidence and identifiers must remain owner-only.
 
 -- ------------------------------------------------------------------ grants
 grant usage on schema public, app to authenticated;

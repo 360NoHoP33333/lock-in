@@ -224,15 +224,10 @@ describe("ledger rules", () => {
     await client().query("commit");
   });
 
-  it("only exposes ready analyses through a share token", async () => {
-    const draftId = await insertAnalysisAs(TENANT_A, "Not ready");
-    await client().query("update public.analyses set share_token = 'tok-draft' where id = $1", [
-      draftId,
-    ]);
-
-    const shared = await client().query<{ value: unknown }>(
-      "select app.get_shared_analysis('tok-draft') as value",
+  it("does not install a public share projection before the M2 privacy design", async () => {
+    const result = await client().query<{ function_name: string | null }>(
+      "select to_regprocedure('app.get_shared_analysis(text)')::text as function_name",
     );
-    expect(shared.rows[0]!.value).toBeNull();
+    expect(result.rows[0]!.function_name).toBeNull();
   });
 });

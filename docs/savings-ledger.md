@@ -18,6 +18,22 @@ ledger that shows a number falling on a bill is evidence.
 Only `verified` contributes to "verified savings". `accepted` and `implemented`
 contribute zero to that number and are shown separately.
 
+## Share links (blocked until M2)
+
+M0 installs no public share projection. M2 may add read-only sharing only after the
+implementation and privacy text satisfy every condition below:
+
+1. A share contains aggregate findings only; it never exposes raw evidence rows.
+2. Resource identifiers are replaced by a salted, truncated hash in the form
+   `i-…a3f9`. Raw IDs, ARNs and tags are never shared.
+3. Evidence rows remain visible only to the authenticated owner.
+4. Every share is revocable and expires after 90 days by default.
+5. The approved privacy text states these limits exactly before the feature is enabled.
+
+The initial `get_shared_analysis()` SQL projection was removed from the M0 migration
+because it included evidence and identifiers. A database test asserts that the public
+function does not exist until the redesigned M2 projection is reviewed.
+
 ## Immutability
 
 - `findings.monthly_estimate_micros`, `rule_id` and `analysis_id` cannot be updated,
