@@ -94,7 +94,7 @@ jobs:
           (cd apps/web && node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 > /tmp/lockin-next.log 2>&1) &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
-          pnpm exec tsx scripts/wait-for-url.ts
+          pnpm exec tsx scripts/wait-for-url.ts 2>&1 | tee server-wait.log || { cat /tmp/lockin-next.log; exit 1; }
           E2E_STATUS=0
           SURFACE_STATUS=0
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 CHROME_PATH="${{ steps.chrome.outputs.chrome-path }}" pnpm test:e2e 2>&1 | tee e2e.log || E2E_STATUS=$?
@@ -118,6 +118,7 @@ jobs:
             test-results/**/*.png
             e2e.log
             surfaces.log
+            server-wait.log
           if-no-files-found: ignore
           retention-days: 14
 
