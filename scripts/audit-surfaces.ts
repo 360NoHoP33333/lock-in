@@ -44,7 +44,7 @@ async function ensureServer(): Promise<ChildProcess | undefined> {
 async function main(): Promise<void> {
   let browser;
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   } catch (error) {
     console.error("FAIL: Chromium is required; install with `pnpm exec playwright install chromium`.");
     console.error(String(error).split("\n")[0]);

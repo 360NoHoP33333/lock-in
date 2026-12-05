@@ -97,8 +97,9 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature
           DATABASE_URL: postgres://lockin:ci@127.0.0.1:5432/lockin
           NEXT_PUBLIC_ANALYZER_ENABLED: "false"
-      - run: pnpm check:surfaces
+      - run: pnpm check:surfaces 2>&1 | tee surfaces.log
         env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
           NEXT_PUBLIC_SUPABASE_URL: https://lockin-ci.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature
           SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature
@@ -111,6 +112,8 @@ jobs:
           path: |
             playwright-report
             test-results/**/*.png
+            e2e.log
+            surfaces.log
           if-no-files-found: ignore
           retention-days: 14
 
