@@ -12,7 +12,11 @@ const config: PlaywrightTestConfig = {
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["list"]] : [["list"]],
-  use: { baseURL, trace: "off" },
+  use: {
+    baseURL,
+    trace: "off",
+    ...(process.env.CHROME_PATH ? { launchOptions: { executablePath: process.env.CHROME_PATH } } : {}),
+  },
   projects: [
     {
       name: "desktop",
