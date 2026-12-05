@@ -1,0 +1,20 @@
+node_modules
+.next
+out
+build
+dist
+coverage
+.env
+.env.local
+.env*.local
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+.vercel
+playwright-report
+test-results
+
+# Cost-engine JSON fixtures are generated from source by pnpm fixtures:gen.
+packages/cost-engine/fixtures/*.json
+# Rebuilt from tokens by the contrast gate before typecheck/build.
+apps/web/lib/design/contrast.json

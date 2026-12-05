@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  verify:
+    name: typecheck · lint · test · gates · build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:contrast
+      - run: pnpm typecheck
+      - run: pnpm typecheck:root
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm check:tokens
+      - run: pnpm check:money
+      - run: pnpm build:budget
+
+  lighthouse-mobile:
+    name: Lighthouse mobile · landing ≥90
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+        with:
+          chrome-version: stable
+      - run: pnpm build:budget
+      - run: pnpm lighthouse 2>&1 | tee lighthouse.log
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          NEXT_PUBLIC_SUPABASE_URL: https://lockin-ci.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature
+          SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature
+          DATABASE_URL: postgres://lockin:ci@127.0.0.1:5432/lockin
+          NEXT_PUBLIC_ANALYZER_ENABLED: "false"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-mobile
+          path: |
+            .lighthouseci
+            lighthouse.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  e2e:
+    name: playwright · axe · glass budget
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+        with:
+          chrome-version: stable
+      - run: pnpm build:budget
+      - name: Run browser gates against one managed production server
+        run: |
+          (cd apps/web && node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 > /tmp/lockin-next.log 2>&1) &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          pnpm exec tsx scripts/wait-for-url.ts 2>&1 | tee server-wait.log || { cat /tmp/lockin-next.log; exit 1; }
+          E2E_STATUS=0
+          SURFACE_STATUS=0
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 CHROME_PATH="${{ steps.chrome.outputs.chrome-path }}" pnpm test:e2e 2>&1 | tee e2e.log || E2E_STATUS=$?
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 CHROME_PATH="${{ steps.chrome.outputs.chrome-path }}" pnpm check:surfaces 2>&1 | tee surfaces.log || SURFACE_STATUS=$?
+          if [ "$E2E_STATUS" -ne 0 ] || [ "$SURFACE_STATUS" -ne 0 ]; then
+            cat /tmp/lockin-next.log
+            exit 1
+          fi
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://lockin-ci.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature
+          SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature
+          DATABASE_URL: postgres://lockin:ci@127.0.0.1:5432/lockin
+          NEXT_PUBLIC_ANALYZER_ENABLED: "false"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence
+          path: |
+            playwright-report
+            test-results/**/*.png
+            e2e.log
+            surfaces.log
+            server-wait.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  rls-pooler:
+    name: RLS under a real connection pool
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pg
+          POSTGRES_DB: rls
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:pooler
+        env:
+          RLS_TEST_DATABASE_URL: postgres://postgres:pg@localhost:5432/rls

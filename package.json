@@ -1,0 +1,39 @@
+{
+  "name": "lockin",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @lockin/web dev",
+    "build": "pnpm --filter @lockin/web build",
+    "start": "pnpm --filter @lockin/web start",
+    "typecheck": "pnpm check:contrast && pnpm -r --parallel typecheck",
+    "lint": "pnpm -r --parallel lint",
+    "test": "pnpm -r --parallel test",
+    "check:tokens": "tsx scripts/check-tokens.ts",
+    "check:contrast": "tsx scripts/check-contrast.ts",
+    "check:money": "tsx scripts/check-money.ts",
+    "check:surfaces": "tsx scripts/audit-surfaces.ts",
+    "lighthouse": "lhci autorun --config=lighthouserc.json",
+    "fixtures:gen": "tsx scripts/gen-fixtures.ts",
+    "db:test": "pnpm --filter @lockin/db test",
+    "verify": "pnpm check:contrast && pnpm typecheck && pnpm typecheck:root && pnpm lint && pnpm test && pnpm check:tokens && pnpm check:money && pnpm build:budget",
+    "test:e2e": "playwright test",
+    "db:pooler": "tsx scripts/rls-pooler-test.ts",
+    "typecheck:root": "pnpm check:contrast && tsc -p tsconfig.json --noEmit",
+    "build:budget": "tsx scripts/build-budget.ts"
+  },
+  "devDependencies": {
+    "@lhci/cli": "0.15.1",
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.18.8",
+    "@types/pg": "8.15.5",
+    "@types/react": "19.1.9",
+    "@types/react-dom": "19.1.7",
+    "pg": "8.16.3",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}
