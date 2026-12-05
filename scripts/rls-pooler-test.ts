@@ -12,7 +12,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Pool, type PoolClient } from "pg";
 
-import { withTenant, type SqlClient } from "../packages/db/src/with-tenant";
+import { assertScoped, withTenant, type SqlClient } from "../packages/db/src/with-tenant";
 
 const URL = process.env.RLS_TEST_DATABASE_URL;
 const MIGRATIONS = join(process.cwd(), "supabase", "migrations");
@@ -99,7 +99,7 @@ async function main(): Promise<void> {
     }
   }
 
-  // A fresh connection must not inherit any tenant from the pool.
+  // A real Postgres connection must also reject an unscoped assertion.
   const fresh = await pool.connect();
   try {
     await fresh.query("begin");
@@ -110,6 +110,35 @@ async function main(): Promise<void> {
       console.error(`LEAK: unscoped connection saw ${unscoped.rowCount} rows`);
     }
     await fresh.query("commit");
+
+    let assertedUnscoped = false;
+    try {
+      await assertScoped(adapter(fresh));
+    } catch {
+      assertedUnscoped = true;
+    }
+    if (!assertedUnscoped) {
+      failures += 1;
+      console.error("FAIL: assertScoped accepted a connection outside withTenant");
+    }
+
+    const realClient = adapter(fresh);
+    const noOpTenantSetting: SqlClient = {
+      async query<T>(sql: string, params?: readonly unknown[]) {
+        if (sql.includes("set_config('app.tenant_id'")) return { rows: [] as T[] };
+        return realClient.query<T>(sql, params);
+      },
+    };
+    let withTenantRejected = false;
+    try {
+      await withTenant(noOpTenantSetting, TENANTS[0].id, async () => undefined);
+    } catch {
+      withTenantRejected = true;
+    }
+    if (!withTenantRejected) {
+      failures += 1;
+      console.error("FAIL: withTenant accepted a no-op set_config on a real Postgres connection");
+    }
   } finally {
     fresh.release();
   }
