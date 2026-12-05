@@ -55,6 +55,7 @@ describe("buildBundle", () => {
     });
 
     expect(bundle.meta.truncated.seriesFolded).toBe(1);
+    expect(bundle.meta.truncated.reasons).toContain("below-share-threshold");
     expect(bundle.series.some((series) => series.usageType === OTHER_SERIES)).toBe(true);
     expect(sumMicros(bundle.dailyRollups.map((row) => row.costMicros))).toBe(
       toMicros("1000.01"),
@@ -79,6 +80,7 @@ describe("buildBundle", () => {
       MAX_SERIES,
     );
     expect(bundle.meta.truncated.seriesCapped).toBe(25);
+    expect(bundle.meta.truncated.reasons).toContain("max-series-cap");
   });
 
   it("caps evidence per series without touching totals", () => {
@@ -98,6 +100,7 @@ describe("buildBundle", () => {
 
     expect(bundle.evidence["vol-hot"]).toHaveLength(50);
     expect(bundle.meta.truncated.evidenceDropped).toBe(10);
+    expect(bundle.meta.truncated.reasons).toContain("evidence-row-cap");
     expect(bundle.meta.totalCostMicros).toBe(toMicros("60"));
   });
 

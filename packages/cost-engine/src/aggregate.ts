@@ -157,11 +157,18 @@ export function buildBundle(
     seriesFolded: 0,
     seriesCapped: 0,
     evidenceDropped: 0,
+    reasons: [],
+  };
+  const recordTruncation = (reason: BundleTruncation["reasons"][number]) => {
+    if (!truncated.reasons.includes(reason)) truncated.reasons.push(reason);
   };
 
   for (const series of seriesMap.values()) {
     if (series.total > 0n && keepsSeries(series.total)) kept.push(series);
-    else truncated.seriesFolded += 1;
+    else {
+      truncated.seriesFolded += 1;
+      recordTruncation("below-share-threshold");
+    }
   }
 
   kept.sort((a, b) => (a.total === b.total ? byString(a.key, b.key) : a.total > b.total ? -1 : 1));
@@ -169,6 +176,7 @@ export function buildBundle(
   let keptSeries = kept;
   if (keptSeries.length > MAX_SERIES) {
     truncated.seriesCapped = keptSeries.length - MAX_SERIES;
+    recordTruncation("max-series-cap");
     keptSeries = keptSeries.slice(0, MAX_SERIES);
   }
 
@@ -246,6 +254,7 @@ export function buildBundle(
     );
     if (bucket.length > MAX_EVIDENCE_PER_SERIES) {
       truncated.evidenceDropped += bucket.length - MAX_EVIDENCE_PER_SERIES;
+      recordTruncation("evidence-row-cap");
     }
     evidence[key] = bucket.slice(0, MAX_EVIDENCE_PER_SERIES).map<EvidenceRow>((row) => ({
       date: row.date,

@@ -75,13 +75,17 @@ export interface BundleMeta {
   truncated: BundleTruncation;
 }
 
+export type TruncationReason = "below-share-threshold" | "max-series-cap" | "evidence-row-cap";
+
 export interface BundleTruncation {
   /** Series below the share threshold that were folded into a per-service `__other__` bucket. */
   seriesFolded: number;
-  /** Series dropped because the cap was hit (after folding). */
+  /** Series dropped from itemised output because the cap was hit (folded into `__other__`). */
   seriesCapped: number;
   /** Evidence rows not uploaded because a series exceeded the per-series cap. */
   evidenceDropped: number;
+  /** Unique machine-readable reasons corresponding to every non-zero truncation count. */
+  reasons: TruncationReason[];
 }
 
 export interface DailyRollup {
