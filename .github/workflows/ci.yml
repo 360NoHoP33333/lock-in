@@ -35,6 +35,35 @@ jobs:
       - run: pnpm check:money
       - run: pnpm build
 
+  lighthouse-mobile:
+    name: Lighthouse mobile · landing ≥90
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lighthouse
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://lockin-ci.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature
+          SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature
+          DATABASE_URL: postgres://lockin:ci@127.0.0.1:5432/lockin
+          NEXT_PUBLIC_ANALYZER_ENABLED: "false"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-mobile
+          path: .lighthouseci
+          if-no-files-found: ignore
+          retention-days: 14
+
   e2e:
     name: playwright · axe · glass budget
     runs-on: ubuntu-latest
