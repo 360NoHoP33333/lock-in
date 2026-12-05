@@ -1,0 +1,20 @@
+{
+  "extends": ["next/core-web-vitals", "next/typescript"],
+  "rules": {
+    "no-restricted-globals": [
+      "error",
+      { "name": "parseFloat", "message": "Money must be parsed with toMicros() from @lockin/cost-engine." }
+    ],
+    "no-restricted-properties": [
+      "error",
+      { "object": "Number", "property": "parseFloat", "message": "Money must be parsed with toMicros()." }
+    ],
+    "@typescript-eslint/consistent-type-imports": "error"
+  },
+  "overrides": [
+    {
+      "files": ["tests/**/*", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": { "no-restricted-globals": "off", "no-restricted-properties": "off" }
+    }
+  ]
+}
