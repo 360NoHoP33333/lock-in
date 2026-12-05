@@ -80,15 +80,24 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       - run: pnpm test:e2e
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://lockin-ci.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature
+          SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature
+          DATABASE_URL: postgres://lockin:ci@127.0.0.1:5432/lockin
+          NEXT_PUBLIC_ANALYZER_ENABLED: "false"
       - run: pnpm check:surfaces
         env:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
-          path: playwright-report
-          retention-days: 7
+          name: browser-evidence
+          path: |
+            playwright-report
+            test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 14
 
   rls-pooler:
     name: RLS under a real connection pool
