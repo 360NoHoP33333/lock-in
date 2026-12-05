@@ -2,6 +2,9 @@
   "ci": {
     "collect": {
       "url": ["http://127.0.0.1:3000/"],
+      "startServerCommand": "pnpm --filter @lockin/web start -p 3000 -H 127.0.0.1",
+      "startServerReadyPattern": "Ready in",
+      "startServerReadyTimeout": 120000,
       "numberOfRuns": 3,
       "settings": {
         "preset": "mobile",
