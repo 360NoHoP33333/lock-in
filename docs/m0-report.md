@@ -4,22 +4,22 @@ Date: 2026-12-05
 Branch: `arena/34d87426-lock-in`  
 Base: `c789d0fcd59d30bec4e3cd043a7c17f508757464`
 
-M0 is **not accepted yet**. Implementation has been revised against Prompt 04, but
-browser, Lighthouse and real-Postgres evidence must come from the CI run after this
-closeout is pushed. This report will be updated with that run URL; no unexecuted gate
-is described as passing.
+M0 is **not accepted yet**. The Prompt 04 closeout changes are pushed and the latest
+CI run is green, including Chromium, Lighthouse and PostgreSQL 16. The Vercel branch
+preview remains open, and the light glass/opaque screenshot pair still needs visual
+review; those limits are not described as passing.
 
 ## Acceptance 1–10
 
 | # | Criterion | Status | Evidence / gap |
 | --- | --- | --- | --- |
-| 1 | typecheck, lint, tests, build | **done locally** | `pnpm verify` passes: 67 tests (engine 39, DB/PGlite 14, web 14), typecheck, lint, token/money/contrast gates and production build. CI run still pending. |
-| 2 | `/design`: primitives × themes × accessibility modes, screenshot evidence | **partial** | Screenshot suite is configured for 1440×900 and 390×844, dark/light, full/opaque, reduced motion. No browser has run in this sandbox; CI artifact pending. |
-| 3 | axe clean on `/`, `/design`, `/demo` | **partial** | Page-level axe specs run on all three routes in both themes. Only primitive-level axe has run locally; browser result pending CI. |
-| 4 | Surface audit on every route | **partial** | DOM + first-paint viewport audit is configured for all routes and both breakpoints; design gallery reports and is capped at 12. No Chromium result locally; CI result pending. |
-| 5 | 50 concurrent RLS queries, zero leakage; scope failure | **partial** | PGlite suite passes 14/14 and is labelled PGlite. A Postgres 16 service job now runs 50 concurrent queries, unscoped assertion and a no-op `set_config` rejection; result pending CI. |
-| 6 | Environment validation at server start | **done locally** | Zod validator + Next `instrumentation.register()`, 4 Vitest cases: missing, malformed URL, production placeholder, valid fixture. No values are included in errors. |
-| 7 | Deterministic demo seed | **done locally** | `pnpm fixtures:gen` writes a deterministic, spend-only seed. Engine bundle JSONs are now generated test data and ignored, not committed. |
+| 1 | typecheck, lint, tests, build | **done** | `pnpm verify` and the latest CI verify job pass: 67 tests (engine 39, DB/PGlite 14, web 14), typecheck, lint, token/money/contrast gates and production build. |
+| 2 | `/design`: primitives × themes × accessibility modes, screenshot evidence | **done** | Chromium screenshot matrix passed at 1440×900 and 390×844, dark/light, full/opaque, reduced motion. PNGs are attached as the `browser-evidence` artifact. |
+| 3 | axe clean on `/`, `/design`, `/demo` | **done** | Browser axe suite passed across all three routes in dark and light themes in the latest CI run. |
+| 4 | Surface audit on every route | **done** | DOM and first-paint viewport counts passed at both breakpoints; `/design` was reported under its 12-specimen cap. `surfaces.log` is in `browser-evidence`. |
+| 5 | 50 concurrent RLS queries, zero leakage; scope failure | **done** | Postgres 16 service job passed: 50 concurrent tenant-scoped reads, unscoped probe, `assertScoped` rejection and no-op `set_config` rejection. The local 14-test suite remains labelled PGlite. |
+| 6 | Environment validation at server start | **done** | Zod validator + Next `instrumentation.register()`, 4 Vitest cases: missing, malformed URL, production placeholder, valid fixture. No values are included in errors. |
+| 7 | Deterministic demo seed | **done** | `pnpm fixtures:gen` writes a deterministic, spend-only seed. Engine bundle JSONs are generated test data and ignored, not committed. |
 | 8 | ADR, cost basis, savings ledger, threat model, short agent guide | **done** | `docs/adr/0001-parse-in-browser.md`, `docs/cost-basis.md`, `docs/savings-ledger.md`, `docs/threat-model.md`, `AGENTS.md` (55 lines). |
 | 9 | Vercel preview URL for this branch | **not done** | No Vercel project is linked and no branch preview URL exists. Sandbox `:3000` is not Vercel evidence. Awaiting human pointer 1; this remains open. |
 | 10 | Handoff | **done** | See “M1 boundary” below. M1 has not started. |
@@ -29,31 +29,36 @@ is described as passing.
 | Item | Status | Evidence |
 | --- | --- | --- |
 | **C1 — runtime Zod env validation** | **done locally** | [`e809d98`](https://github.com/360NoHoHoP33333/lock-in/commit/e809d98) adds the value-free Zod validator, runtime instrumentation and four fixture-env tests. Build phase skips validation; server start does not. |
-| **C2 — Lighthouse mobile ≥90 on `/`** | **partial** | [`e637a17`](https://github.com/360NoHoHoP33333/lock-in/commit/e637a17) adds a three-run mobile Lighthouse gate with a 0.90 performance threshold and artifact upload. CI has not run yet; no score is claimed. |
-| **C3 — real-browser screenshot matrix** | **partial** | [`d882ae0`](https://github.com/360NoHoHoP33333/lock-in/commit/d882ae0) adds screenshots for all three routes at 1440 and 390 width, dark/light, full/opaque, with reduced motion. CI installs Chromium and uploads PNGs. No artifact exists until CI runs. |
-| **C4 — real Postgres 16 pooler test** | **partial** | [`f832ee7`](https://github.com/360NoHoHoP33333/lock-in/commit/f832ee7) adds the Postgres 16 service job: 50 concurrent scoped reads, one unscoped probe, `assertScoped` rejection and `withTenant` rejection when tenant `set_config` is a no-op. CI result pending. PGlite is explicitly not called a Postgres server. |
-| **C5 — two surface counts** | **partial** | [`07ab5ca`](https://github.com/360NoHoHoP33333/lock-in/commit/07ab5ca) counts all `[data-glass]` DOM nodes and those intersecting the viewport at first paint. Product cap is 5 desktop / 3 mobile; `/design` is still reported and capped at 12. Browser result pending. |
-| **C6 — light glass-on / opaque pair** | **partial** | Included in [`d882ae0`](https://github.com/360NoHoHoP33333/lock-in/commit/d882ae0): `/demo` emits separate light/full-glass and light/opaque screenshots as part of the artifact matrix. No pair is attached yet; visual inspection waits for that artifact. |
-| **C7 — “dark verified” wording** | **done** | Corrected here: the app has been **served and token-checked**, not visually verified in a browser. No dark-mode screenshot has been inspected locally. |
+| **C2 — Lighthouse mobile ≥90 on `/`** | **done** | [`e637a17`](https://github.com/360NoHoHoP33333/lock-in/commit/e637a17) adds a three-run mobile gate. Latest CI run [`47508927188`](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188) passed the 0.90 performance assertion; report artifact is `lighthouse-mobile`. |
+| **C3 — real-browser screenshot matrix** | **done** | [`d882ae0`](https://github.com/360NoHoHoP33333/lock-in/commit/d882ae0) captures all three routes at 1440 and 390 width, dark/light, full/opaque, with reduced motion. The `browser-evidence` artifact is attached to [CI run 47508927188](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188). |
+| **C4 — real Postgres 16 pooler test** | **done** | [`f832ee7`](https://github.com/360NoHoHoP33333/lock-in/commit/f832ee7) adds the Postgres 16 service job. The real-server run passed 50 scoped reads, an unscoped probe, `assertScoped` rejection and no-op `set_config` rejection in [CI run 47508927188](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188). PGlite remains labelled separately. |
+| **C5 — two surface counts** | **done** | [`07ab5ca`](https://github.com/360NoHoHoP33333/lock-in/commit/07ab5ca) counts all `[data-glass]` DOM nodes and those intersecting the viewport at first paint. The latest Chromium audit passed all product routes at 5 desktop / 3 mobile, and reported `/design` under 12. Exact measurements are in `surfaces.log` in the `browser-evidence` artifact for [CI run 47508927188](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188). |
+| **C6 — light glass-on / opaque pair** | **partial** | `/demo` light/full-glass and light/opaque screenshots are attached in the `browser-evidence` artifact for [CI run 47508927188](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188). I cannot retrieve the artifact bytes in this sandbox to inspect whether the light glass reads flat grey; visual review and any fill adjustment remain open. |
+| **C7 — “dark verified” wording** | **done** | Chromium rendered and captured dark-theme screenshots across the routes, and the axe suite passed. No claim of manual visual review. |
 | **C8 — Vercel branch preview** | **not done** | No project or URL. Awaiting the human pointer; no substitute URL is presented. |
-| **C9 — 150 kB First Load JS budget** | **partial** | [`5483ad9`](https://github.com/360NoHoHoP33333/lock-in/commit/5483ad9) makes the production build fail above 150 kB on any route. Local output: `/` 116 kB, `/_not-found` 103 kB, `/demo` 114 kB, `/design` 149 kB. CI confirmation pending. |
+| **C9 — 150 kB First Load JS budget** | **done** | [`5483ad9`](https://github.com/360NoHoHoP33333/lock-in/commit/5483ad9) enforces the 150 kB threshold. Latest CI build passed; route output: `/` 116 kB, `/_not-found` 103 kB, `/demo` 114 kB, `/design` 149 kB. See [CI run 47508927188](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188). |
 | **C10 — diff accounting and generated files** | **done** | See “Diff accounting” below. The three committed bundle JSONs and generated contrast JSON were removed; generated bundle data is ignored and regenerated from source. |
 | **C11 — truncation count + reason** | **done** | [`f6c10f0`](https://github.com/360NoHoHoP33333/lock-in/commit/f6c10f0) adds counts plus machine-readable reasons for share-threshold folding, series cap and evidence cap. Tests assert count and reason. Actual finding-confidence degradation is **not** claimed; test it in M1 when rules consume the metadata. |
 
 ### CI run links
 
-**Pending first push of this closeout.** Add the GitHub Actions run URL here after the jobs
-complete. C2, C3, C4, C5 and C9 remain partial until their corresponding jobs pass; C3/C6
-also require their screenshot artifacts to exist. A successful local `pnpm verify` is not a
-substitute for any of those runs.
+Latest all-green run: [CI run 47508927188](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188).
+
+- [Verify: typecheck, lint, tests, gates and build](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188/job/145639466404)
+- [Playwright, axe, glass budget and screenshots](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188/job/145639466394) — `browser-evidence` artifact includes PNGs and `surfaces.log`.
+- [Postgres 16 RLS pooler](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188/job/145639466189)
+- [Lighthouse mobile](https://github.com/360NoHoHoP33333/lock-in/actions/runs/47508927188/job/145639466458) — `lighthouse-mobile` artifact.
+
+The run proves the automated gates passed. C6 still needs a human visual read of the two
+light-theme screenshots; C8 still awaits the Vercel preview pointer.
 
 ## Diff accounting (C10)
 
-Against the named base commit, the current tracked diff is **18,404 inserted lines** and
+Against the named base commit, the current tracked diff is **18,457 inserted lines** and
 one deletion. That is not source LOC: it includes the pnpm lockfile, 1,000+ lines of
 synthetic demo seed, tests, SQL migrations, docs, generated configuration and source code.
 
-Tracked TypeScript/TSX/JavaScript/CSS/SQL totals **6,963 lines**. The earlier **6,877** figure
+Tracked TypeScript/TSX/JavaScript/CSS/SQL totals **6,978 lines**. The earlier **6,877** figure
 was an incomplete source-only count taken before the closeout changes; it did not describe
 the full diff and was not labelled clearly enough.
 
@@ -66,11 +71,11 @@ Top ten tracked files by bytes:
 | `apps/web/app/(app)/design/page.tsx` | 26,906 | source |
 | `scripts/gen-fixtures.ts` | 11,660 | source generator |
 | `packages/cost-engine/src/aggregate.ts` | 10,448 | source |
+| `docs/m0-report.md` | 10,188 | closeout report |
 | `packages/cost-engine/src/money.ts` | 9,018 | source |
 | `packages/db/test/rls.test.ts` | 8,947 | test source |
 | `apps/web/app/globals.css` | 8,676 | source |
 | `scripts/check-contrast.ts` | 8,660 | source gate |
-| `apps/web/styles/tokens.css` | 7,221 | source tokens |
 
 The lockfile and `seed.json` are the only **large generated data files** retained. The three
 engine bundle JSON outputs are no longer tracked; `pnpm fixtures:gen` regenerates them and
