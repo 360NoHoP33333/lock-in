@@ -1,0 +1,368 @@
+@import "../styles/tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--fg);
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 40%, transparent);
+    color: var(--fg);
+  }
+
+  /* A focus ring that survives on glass: 2px accent, 2px offset, plus a dark
+     inner ring so it never floats against a translucent edge. */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  }
+
+  [data-theme="light"] :focus-visible {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--fg-subtle) 60%, transparent);
+    background-clip: content-box;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--fg-subtle);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* ---------------------------------------------------------------- canvas */
+  .mesh {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    background-color: var(--canvas);
+  }
+
+  /* Soft-edged radial gradients instead of filter: blur(120px) orbs.
+     Visually identical, orders of magnitude cheaper on mobile GPUs. */
+  .mesh::before,
+  .mesh::after {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    background:
+      radial-gradient(52vw 46vw at 14% 8%, var(--mesh-emerald), transparent 62%),
+      radial-gradient(58vw 52vw at 82% 4%, var(--mesh-indigo), transparent 64%),
+      radial-gradient(46vw 44vw at 68% 82%, var(--mesh-sky), transparent 66%);
+    will-change: transform;
+    animation: mesh-drift 48s var(--ease-optical) infinite alternate;
+  }
+
+  .mesh::after {
+    background: radial-gradient(38vw 34vw at 22% 92%, var(--mesh-indigo), transparent 68%);
+    animation-duration: 64s;
+    animation-direction: alternate-reverse;
+    opacity: 0.7;
+  }
+
+  html[data-hidden="true"] .mesh::before,
+  html[data-hidden="true"] .mesh::after {
+    animation-play-state: paused;
+  }
+
+  .grain {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    mix-blend-mode: overlay;
+    background-image: url("/grain.svg");
+    background-size: 180px 180px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mesh::before,
+    .mesh::after {
+      animation: none;
+    }
+  }
+
+  /* ---------------------------------------------------------------- glass */
+  .glass {
+    position: relative;
+    isolation: isolate;
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    background-color: var(--glass-fill);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    transition:
+      background-color var(--dur-hover) var(--ease-optical),
+      border-color var(--dur-hover) var(--ease-optical);
+  }
+
+  /* The specular edge is what actually reads as glass. A flat 1px border
+     looks like plastic; a light-source gradient does not. */
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--specular-edge);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .glass-1 {
+    --glass-fill: var(--glass-1-fill);
+    --glass-border: var(--glass-1-border);
+    --glass-blur: var(--glass-1-blur);
+    --glass-sat: var(--glass-1-saturate);
+    --glass-shadow: var(--glass-1-shadow);
+  }
+
+  .glass-2 {
+    --glass-fill: var(--glass-2-fill);
+    --glass-border: var(--glass-2-border);
+    --glass-blur: var(--glass-2-blur);
+    --glass-sat: var(--glass-2-saturate);
+    --glass-shadow: var(--glass-2-shadow);
+  }
+
+  .glass-3 {
+    --glass-fill: var(--glass-3-fill);
+    --glass-border: var(--glass-3-border);
+    --glass-blur: var(--glass-3-blur);
+    --glass-sat: var(--glass-3-saturate);
+    --glass-shadow: var(--glass-3-shadow);
+  }
+
+  /* Pointer-following highlight: G2 only, fine pointers only, 6% white. */
+  .glass-specular::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-enter) var(--ease-optical);
+    background: radial-gradient(
+      240px circle at var(--mx, 50%) var(--my, 0%),
+      var(--specular-pointer),
+      transparent 62%
+    );
+    z-index: 0;
+  }
+
+  @media (pointer: fine) {
+    .glass-specular:hover::after {
+      opacity: 1;
+    }
+  }
+
+  /* No backdrop-filter support: fall back to opaque tokens rather than
+     rendering a translucent rectangle over text. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass {
+      background-color: var(--surface-raised);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .glass-3 {
+      background-color: var(--surface-solid);
+    }
+  }
+
+  /* ------------------------------------------------------------- surfaces */
+  .surface {
+    background-color: var(--surface-solid);
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--shadow-solid);
+  }
+
+  .hairline {
+    border-color: var(--border-hairline);
+  }
+
+  .scrim {
+    background-color: var(--scrim);
+  }
+
+  /* --------------------------------------------------------------- text */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  /* ------------------------------------------------------------ helpers */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: color-mix(in oklab, var(--fg) 7%, transparent);
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--fg) 8%, transparent),
+      transparent
+    );
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton::after {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, var(--border-hairline) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--border-hairline) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
+  }
+}
+
+@layer utilities {
+  .animate-rise {
+    animation: rise var(--dur-panel) var(--ease-optical) both;
+  }
+
+  .animate-fade {
+    animation: fade var(--dur-enter) var(--ease-optical) both;
+  }
+
+  .animate-scale-in {
+    animation: scale-in var(--dur-enter) var(--ease-optical) both;
+  }
+}
+
+@keyframes mesh-drift {
+  from {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2.5%, 2%, 0) scale(1.06);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
