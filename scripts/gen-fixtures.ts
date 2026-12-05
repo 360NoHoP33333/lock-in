@@ -265,10 +265,6 @@ interface DemoSeed {
   daily: Array<{ date: string; total: string }>;
   kpis: {
     periodSpend: string;
-    identifiedMonthly: string;
-    identifiedShare: string;
-    findingCount: number;
-    highConfidenceCount: number;
   };
   topServices: Array<{ service: string; total: string; share: string }>;
 }
@@ -326,7 +322,6 @@ function demoSeed(): DemoSeed {
   }
 
   const periodSpend = [...serviceTotals.values()].reduce((acc, value) => acc + value, 0);
-  const identifiedMonthly = 1180.4;
   const topServices = [...serviceTotals.entries()]
     .sort(([, a], [, b]) => b - a)
     .map(([service, value]) => ({
