@@ -58,7 +58,7 @@ Against the named base commit, the current tracked diff is **18,457 inserted lin
 one deletion. That is not source LOC: it includes the pnpm lockfile, 1,000+ lines of
 synthetic demo seed, tests, SQL migrations, docs, generated configuration and source code.
 
-Tracked TypeScript/TSX/JavaScript/CSS/SQL totals **6,978 lines**. The earlier **6,877** figure
+Tracked TypeScript/TSX/JavaScript/CSS/SQL totals **6,975 lines**. The earlier **6,877** figure
 was an incomplete source-only count taken before the closeout changes; it did not describe
 the full diff and was not labelled clearly enough.
 
