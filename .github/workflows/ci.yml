@@ -53,7 +53,7 @@ jobs:
         with:
           chrome-version: stable
       - run: pnpm build:budget
-      - run: pnpm lighthouse
+      - run: pnpm lighthouse 2>&1 | tee lighthouse.log
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
           NEXT_PUBLIC_SUPABASE_URL: https://lockin-ci.supabase.co
@@ -65,7 +65,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lighthouse-mobile
-          path: .lighthouseci
+          path: |
+            .lighthouseci
+            lighthouse.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -87,7 +89,7 @@ jobs:
         with:
           chrome-version: stable
       - run: pnpm build:budget
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e 2>&1 | tee e2e.log
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
           NEXT_PUBLIC_SUPABASE_URL: https://lockin-ci.supabase.co
