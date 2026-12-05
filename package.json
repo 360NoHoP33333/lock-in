@@ -1,0 +1,36 @@
+{
+  "name": "lockin",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @lockin/web dev",
+    "build": "pnpm --filter @lockin/web build",
+    "start": "pnpm --filter @lockin/web start",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "pnpm -r --parallel lint",
+    "test": "pnpm -r --parallel test",
+    "check:tokens": "tsx scripts/check-tokens.ts",
+    "check:contrast": "tsx scripts/check-contrast.ts",
+    "check:money": "tsx scripts/check-money.ts",
+    "check:surfaces": "tsx scripts/audit-surfaces.ts",
+    "fixtures:gen": "tsx scripts/gen-fixtures.ts",
+    "db:test": "pnpm --filter @lockin/db test",
+    "verify": "pnpm typecheck && pnpm typecheck:root && pnpm lint && pnpm test && pnpm check:contrast && pnpm check:tokens && pnpm check:money && pnpm build",
+    "test:e2e": "playwright test",
+    "db:pooler": "tsx scripts/rls-pooler-test.ts",
+    "typecheck:root": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "@playwright/test": "1.56.1",
+    "pg": "8.16.3",
+    "@types/pg": "8.15.5",
+    "@types/node": "22.18.8",
+    "@types/react": "19.1.9",
+    "@types/react-dom": "19.1.7"
+  }
+}
