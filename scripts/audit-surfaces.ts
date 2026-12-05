@@ -87,13 +87,13 @@ async function main(): Promise<void> {
           const target = window as typeof window & {
             __glassAudit?: { domAtDomContentLoaded: number; firstPaintViewport: number | null };
           };
-          await new Promise<void>((resolve) => {
-            const check = () => {
-              if (target.__glassAudit?.firstPaintViewport !== null && target.__glassAudit?.firstPaintViewport !== undefined) resolve();
-              else requestAnimationFrame(check);
-            };
-            check();
-          });
+          const deadline = Date.now() + 5000;
+          while (target.__glassAudit?.firstPaintViewport == null && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          if (target.__glassAudit?.firstPaintViewport == null) {
+            throw new Error("First-paint glass measurement did not complete within 5 seconds.");
+          }
           const all = Array.from(document.querySelectorAll<HTMLElement>("[data-glass]"));
           return {
             domCount: all.length,
